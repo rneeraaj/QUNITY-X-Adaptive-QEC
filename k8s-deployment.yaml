@@ -1,0 +1,86 @@
+# QUNITY-X Kubernetes Deployment Configuration
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qunity-x-qec
+  labels:
+    app: qunity-x-qec
+    version: v1.0.0
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: qunity-x-qec
+  template:
+    metadata:
+      labels:
+        app: qunity-x-qec
+    spec:
+      containers:
+      - name: qunity-x
+        image: qunity-x:latest
+        ports:
+        - containerPort: 8080
+        env:
+        - name: QUNITY_ENV
+          value: "production"
+        - name: QUNITY_LOG_LEVEL
+          value: "INFO"
+        resources:
+          requests:
+            memory: "2Gi"
+            cpu: "1000m"
+          limits:
+            memory: "4Gi"
+            cpu: "2000m"
+        livenessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - "import sys; sys.path.append('/app/src'); from qec.codes.steane_code import SteaneCode; SteaneCode()"
+          initialDelaySeconds: 30
+          periodSeconds: 30
+        readinessProbe:
+          exec:
+            command:
+            - python
+            - -c
+            - "import sys; sys.path.append('/app/src'); from qec.codes.steane_code import SteaneCode; SteaneCode()"
+          initialDelaySeconds: 5
+          periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qunity-x-service
+spec:
+  selector:
+    app: qunity-x-qec
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8080
+  type: LoadBalancer
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: qunity-x-config
+data:
+  qunity_config.yaml: |
+    system:
+      name: "QUNITY-X-Production"
+      version: "1.0.0"
+      log_level: "INFO"
+      max_qubits: 100
+    qec:
+      default_code: "steane"
+      error_threshold: 0.01
+      fidelity_threshold: 0.95
+    ai_strategy:
+      confidence_threshold: 0.8
+      learning_rate: 0.01
+    monitoring:
+      metrics_interval: 60
+      health_check_interval: 30
